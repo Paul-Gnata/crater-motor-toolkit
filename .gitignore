@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+.venv/
+.ipynb_checkpoints/
+
+# Generated results (keep the curated ones in examples/)
+/opt_*.txt
+/sim_*.txt
+/sim_*.json

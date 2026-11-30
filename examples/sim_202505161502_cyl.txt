@@ -1,0 +1,20 @@
+SIMULATED ENGINE RESULTS:
+ENGINE OUTPUTS:
+	- Outer grain diameter: 40.0mm
+	- Inner port diameter: 15.0mm
+	- Total grain length: 150.0mm
+	- Initial chamber pressure: 12bar
+
+NOZZLE OUTPUTS:
+	- Inner convergent diameter: 36.0mm
+	- Inner throat diameter: 9.87mm
+	- Inner divergent diameter: 16.4mm
+	- Nozzle total length: 27.7mm
+	- Convergent angle (wrt centerline): 40.0°
+	- Divergent angle (wrt centerline): 15.0°
+
+PERFO OUTPUTS:
+	- Total impulse: 296.3Ns
+	- Max chamber pressure: 22.4bar
+	- Initial thrust: 119.0N
+	- Burning time: 1.6s
