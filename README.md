@@ -1,6 +1,14 @@
 # crater-motor-toolkit
 
-Sizing tools for the KNSB solid rocket motor of **Crater**, the rocket developed by the SkyWAR team.
+Sizing tools for the KNSB solid rocket motor of **Crater**, a fin-controlled rocket.
+
+## Context
+
+**SkyWAR** was a side project started by former members of [Skyward Experimental Rocketry](https://www.skywarder.eu). It lasted less than a year. The goal was a fin-controlled rocket powered by a solid motor. The propellant was cast in house, and the motor case was filament-wound by the team's structures lead, who had held the same role on Skyward's Gemini rocket.
+
+My part was optimising the propellant grain. The code finds the grain geometry and initial chamber pressure that meet the rocket's performance targets within geometric bounds. The KNSB ballistic data (burn rate law, CEA properties) come from publicly available sources.
+
+## Tools
 
 The toolkit has two entry points:
 
