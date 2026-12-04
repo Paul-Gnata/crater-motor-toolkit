@@ -1,67 +1,90 @@
+"""Optimize grain geometry and initial pressure with the genetic algorithm of the chosen grain shape."""
+import copy
 import datetime
+import multiprocessing
+import os
+import shutil
 import sys
-from settingsOptimizer import settings, optVars
 
-# Saving datetime
-dateTime = datetime.datetime.now().strftime("%Y%m%d%H%M_")
+import numpy as np
 
-# Save results
-filePath = 'opt_' + dateTime + settings['grainShape'] + '.txt'
+# Make repository modules importable when run with F5 from any folder
+repoDir = os.path.dirname(os.path.abspath(__file__))
+if repoDir not in sys.path:
+    sys.path.insert(0, repoDir)
 
-# Ensuring proper multiprocessing handling
+import settingsMotor  # noqa: E402
+import settingsOptimizer  # noqa: E402
+
+# Define report labels of design variables (scale to report units, unit)
+varLabels = {
+    "rpe": ("Outer grain radius", 1e3, "mm"),
+    "rpi": ("Inner port radius", 1e3, "mm"),
+    "Lp": ("Total grain length", 1e3, "mm"),
+    "LpH": ("Inner hole depth", 1e3, "mm"),
+    "Pc0": ("Initial chamber pressure", 1, "bar"),
+}
+
+
+def writeOptReport(settings: dict, bestEngine: dict, varKeys: list, fileName: str) -> None:
+    """Write GA inputs and best design variables (lengths in mm, pressure in bar) to a text file."""
+    # Describe inputs
+    lines = [
+        "BEST ENGINE RESULTS, WITH INPUTS:",
+        f"\t- Population size: {settings['popSize']}",
+        f"\t- Generations: {settings['gens']}",
+        f"\t- Grain shape: {settings['grainShape']}",
+        "",
+        "AND OUTPUTS:",
+    ]
+
+    # Describe best design
+    for key in varKeys:
+        label, scale, unit = varLabels[key]
+        lines.append(f"\t- {label}: {bestEngine[key] * scale}{unit}")
+
+    # Save file
+    with open(fileName, "w", encoding="utf-8") as file:
+        file.write("\n".join(lines) + "\n")
+
+
 if __name__ == "__main__":
+    # Build settings from motor and optimizer data
+    settings = copy.deepcopy(settingsMotor.settings)
+    settings.update(copy.deepcopy(settingsOptimizer.optSettings))
+    grainShape = settings["grainShape"]
 
-    # Run the genetic algorithm for different grain shapes
-    if settings['grainShape'] == 'cig':
-        from src.optimizerFcsCig import *
-        bestEngine = geneticAlgorithm(settings, optVars)
+    # Choose number of parallel workers
+    settings["nCores"] = min(multiprocessing.cpu_count() // 2, settings["nCoresMax"])
 
-        if bestEngine == 1:
-            sys.exit()
+    # Build bounds and keep a copy of each one ('B' keys) for mutation clipping
+    optVars = {}
+    varKeys = list(settingsOptimizer.optVarsBounds[grainShape])
+    for key in varKeys:
+        optVars[key] = np.array(settingsOptimizer.optVarsBounds[grainShape][key])
+        optVars[key + "B"] = optVars[key]
 
-        with open(filePath, 'w') as file:
-            file.write("BEST ENGINE RESULTS, WITH INPUTS:\n" +
-                       "\t- Population size: " + str(settings['popSize']) + "\n" +
-                       "\t- Generations: " + str(settings['gens']) + "\n" +
-                       "\t- Grain shape: " + str(settings['grainShape']) + "\n\n" +
-                       "AND OUTPUTS:\n" +
-                       "\t- Outer grain radius: " + str(bestEngine['rpe']*1e3) + "mm\n" +
-                       "\t- Total grain length: " + str(bestEngine['Lp']*1e3) + "mm\n" +
-                       "\t- Initial chamber pressure: " + str(bestEngine['Pc0']) + "bar")
-
-    elif settings['grainShape'] == 'cyl':
-        from src.optimizerFcsCyl import *
-        bestEngine = geneticAlgorithm(settings, optVars)
-
-        if bestEngine == 1:
-            sys.exit()
-
-        with open(filePath, 'w') as file:
-            file.write("BEST ENGINE RESULTS, WITH INPUTS:\n" +
-                       "\t- Population size: " + str(settings['popSize']) + "\n" +
-                       "\t- Generations: " + str(settings['gens']) + "\n" +
-                       "\t- Grain shape: " + str(settings['grainShape']) + "\n\n" +
-                       "AND OUTPUTS:\n" +
-                       "\t- Outer grain radius: " + str(bestEngine['rpe']*1e3) + "mm\n" +
-                       "\t- Inner port radius: " + str(bestEngine['rpi']*1e3) + "mm\n" +
-                       "\t- Total grain length: " + str(bestEngine['Lp']*1e3) + "mm\n" +
-                       "\t- Initial chamber pressure: " + str(bestEngine['Pc0']) + "bar")
-
+    # Load the genetic algorithm of the grain shape
+    if grainShape == "cig":
+        from src.optimizerFcsCig import geneticAlgorithm
+    elif grainShape == "cyl":
+        from src.optimizerFcsCyl import geneticAlgorithm
     else:
-        from src.optimizerFcsEndBurn import *
-        bestEngine = geneticAlgorithm(settings, optVars)
+        from src.optimizerFcsEndBurn import geneticAlgorithm
 
-        if bestEngine == 1:
-            sys.exit()
+    # Run the optimization
+    bestEngine = geneticAlgorithm(settings, optVars)
 
-        with open(filePath, 'w') as file:
-            file.write("BEST ENGINE RESULTS, WITH INPUTS:\n" +
-                       "\t- Population size: " + str(settings['popSize']) + "\n" +
-                       "\t- Generations: " + str(settings['gens']) + "\n" +
-                       "\t- Grain shape: " + str(settings['grainShape']) + "\n\n" +
-                       "AND OUTPUTS:\n" +
-                       "\t- Outer grain radius: " + str(bestEngine['rpe']*1e3) + "mm\n" +
-                       "\t- Inner port radius: " + str(bestEngine['rpi']*1e3) + "mm\n" +
-                       "\t- Total grain length: " + str(bestEngine['Lp']*1e3) + "mm\n" +
-                       "\t- Inner hole depth: " + str(bestEngine['LpH']*1e3) + "mm\n" +
-                       "\t- Initial chamber pressure: " + str(bestEngine['Pc0']) + "bar")
+    # Create run folder in results with date, time and grain shape
+    dateTime = datetime.datetime.now().strftime("%Y%m%d%H%M")
+    runName = "opt" + dateTime + grainShape[0].upper() + grainShape[1:]
+    runDir = os.path.join(repoDir, "results", runName)
+    os.makedirs(runDir, exist_ok=True)
+
+    # Copy the settings used
+    shutil.copy(os.path.join(repoDir, "settingsMotor.py"), runDir)
+    shutil.copy(os.path.join(repoDir, "settingsOptimizer.py"), runDir)
+
+    # Save report
+    writeOptReport(settings, bestEngine, varKeys, os.path.join(runDir, "report.txt"))
+    print(f"[INFO] Results saved in {runDir}")

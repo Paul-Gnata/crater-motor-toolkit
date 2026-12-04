@@ -5,6 +5,8 @@ __pycache__/
 .ipynb_checkpoints/
 
 # Generated results (keep the curated ones in examples/)
-/opt_*.txt
-/sim_*.txt
-/sim_*.json
+/results/
+
+# Private project instructions (craterToolkit)
+CLAUDE.md
+.pytest_cache/
